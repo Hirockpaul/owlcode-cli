@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { serializeToolResult } from "./tool-result";
 
 const TOOL_RESULT_TIMEOUT_MS = 120_000;
 const MAX_BUFFERED_TOOL_RESULTS = 100;
@@ -15,17 +16,23 @@ type ToolRun = {
   sessionId: string;
   pending: Map<string, PendingToolCall>;
   earlyResults: Map<string, unknown>;
+  completed: Set<string>;
 };
 
 const activeRuns = new Map<string, ToolRun>();
 
-export function createClientToolRun(userId: string, sessionId: string) {
+export function createClientToolRun(
+  userId: string,
+  sessionId: string,
+  options: { timeoutMs?: number } = {},
+) {
   const runId = randomUUID();
   const run: ToolRun = {
     userId,
     sessionId,
     pending: new Map(),
     earlyResults: new Map(),
+    completed: new Set(),
   };
   activeRuns.set(runId, run);
 
@@ -40,6 +47,7 @@ export function createClientToolRun(userId: string, sessionId: string) {
     if (run.earlyResults.has(toolCallId)) {
       const result = run.earlyResults.get(toolCallId);
       run.earlyResults.delete(toolCallId);
+      run.completed.add(toolCallId);
       return Promise.resolve(result);
     }
 
@@ -55,11 +63,12 @@ export function createClientToolRun(userId: string, sessionId: string) {
       const timeout = setTimeout(() => {
         finish();
         resolve({ error: "Timed out waiting for the CLI to execute the local tool" });
-      }, TOOL_RESULT_TIMEOUT_MS);
+      }, options.timeoutMs ?? TOOL_RESULT_TIMEOUT_MS);
 
       const pending: PendingToolCall = {
         resolve: (result) => {
           finish();
+          run.completed.add(toolCallId);
           resolve(result);
         },
         reject: (error) => {
@@ -88,6 +97,7 @@ export function createClientToolRun(userId: string, sessionId: string) {
     }
     run.pending.clear();
     run.earlyResults.clear();
+    run.completed.clear();
   };
 
   return { runId, waitForResult, close };
@@ -104,21 +114,30 @@ export function submitClientToolResult(params: {
   if (!run || run.userId !== params.userId || run.sessionId !== params.sessionId) {
     return false;
   }
+  if (run.completed.has(params.toolCallId) || run.earlyResults.has(params.toolCallId)) {
+    return false;
+  }
+
+  let boundedResult: unknown;
+  try {
+    boundedResult = serializeToolResult(params.result).value;
+  } catch {
+    return false;
+  }
 
   const pending = run.pending.get(params.toolCallId);
   if (pending) {
-    pending.resolve(params.result);
+    pending.resolve(boundedResult);
   } else {
     // The SSE tool-call can reach and finish in the CLI before the AI SDK
     // advances its stream far enough to invoke execute(). Hold that result
     // until waitForResult registers the matching call.
     if (
-      !run.earlyResults.has(params.toolCallId) &&
       run.earlyResults.size >= MAX_BUFFERED_TOOL_RESULTS
     ) {
       return false;
     }
-    run.earlyResults.set(params.toolCallId, params.result);
+    run.earlyResults.set(params.toolCallId, boundedResult);
   }
   return true;
 }

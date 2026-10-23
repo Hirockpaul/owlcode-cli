@@ -8,6 +8,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_PROVIDER_RESPONSE_BYTES = 2_000_000;
 const MAX_OPEN_CONTENT_CHARS = 20_000;
 const MAX_EXTRACTED_CONTENT_CHARS = 60_000;
+const MAX_SEARCH_SNIPPET_CHARS = 4_000;
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type DnsLookup = typeof lookup;
@@ -155,7 +156,9 @@ export async function searchWeb(
         return [{
           title: typeof result.title === "string" ? result.title : result.url,
           url: result.url,
-          snippet: typeof result.content === "string" ? result.content : "",
+          snippet: typeof result.content === "string"
+            ? result.content.slice(0, MAX_SEARCH_SNIPPET_CHARS)
+            : "",
           source: domainOf(result.url),
           ...(typeof result.published_date === "string" ? { publishedAt: result.published_date } : {}),
         }];

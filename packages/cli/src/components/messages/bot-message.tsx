@@ -3,10 +3,11 @@ import prettyMs from "pretty-ms";
 import { EmptyBorder } from "../border";
 import { useTheme } from "../../providers/theme";
 import type { Message } from "../../hooks/use-chat";
-import { Mode, type ModeType } from "@owlcode/shared";
+import type { ModeType } from "@owlcode/shared";
 import { SyntaxStyle, TextAttributes } from "@opentui/core";
 import { copyToClipboard } from "../../lib/clipboard";
 import { useToast } from "../../providers/toast";
+import { summarizeToolOutput } from "../../lib/ui-metrics";
 
 type ClientMessagePart = Message["parts"][number];
 type ToolPart = Extract<ClientMessagePart, { type: `tool-${string}` | "dynamic-tool" }>;
@@ -22,6 +23,16 @@ type Props = {
 };
 
 function formatToolName(name: string): string {
+  const labels: Record<string, string> = {
+    readFile: "Read",
+    listDirectory: "List",
+    grep: "Search",
+    glob: "Glob",
+    writeFile: "Write",
+    editFile: "Edit",
+    bash: "Bash",
+  };
+  if (labels[name]) return labels[name];
   return name
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/^./, (c) => c.toUpperCase());
@@ -39,16 +50,28 @@ function formatToolArgs(tc: ToolPart): string {
   if (!("input" in tc) || tc.input == null) return "";
   if (typeof tc.input !== "object") return String(tc.input);
 
-  return Object.entries(tc.input)
+  const input = tc.input as Record<string, unknown>;
+  const path = typeof input.path === "string" ? input.path : null;
+  const pattern = typeof input.pattern === "string" ? input.pattern : null;
+  if (path) return pattern ? `${path}, ${pattern}` : path;
+
+  return Object.entries(input)
+    .filter(([key]) => !["content", "oldString", "newString"].includes(key))
     .map(([key, value]) => {
       const rendered =
         value == null || typeof value !== "object"
           ? String(value)
           : JSON.stringify(value);
 
-      return `${key}: ${rendered}`;
+      return `${key}: ${rendered.length > 80 ? `${rendered.slice(0, 77)}…` : rendered}`;
     })
     .join(", ");
+}
+
+function toolStatus(part: ToolPart, colors: ReturnType<typeof useTheme>["colors"]) {
+  if (part.state === "output-error") return { symbol: "×", color: colors.error };
+  if (part.state === "output-available") return { symbol: "●", color: colors.success };
+  return { symbol: "○", color: colors.thinking };
 }
 
 function getToolInputValue(input: unknown, key: string) {
@@ -97,8 +120,6 @@ function groupConsecutiveParts(parts: ClientMessagePart[]): PartGroup[] {
 
 export function BotMessage({ 
   parts,
-  model,
-  mode,
   durationMs,
   streaming = false,
   canRegenerate = false,
@@ -175,23 +196,9 @@ export function BotMessage({
   };
 
   return (
-    <box width="100%" paddingX={2} paddingBottom={2}>
-      <box flexDirection="row" gap={1} paddingBottom={1}>
-        <text fg={mode === Mode.PLAN ? colors.planMode : colors.primary}>●</text>
-        <text fg={colors.primary}>OwlCode</text>
-        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-        <text attributes={TextAttributes.DIM}>{mode === Mode.PLAN ? "Plan" : "Build"}</text>
-        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-        <text attributes={TextAttributes.DIM}>{model}</text>
-        {(durationMs != null) && (
-          <>
-            <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-            <text attributes={TextAttributes.DIM}>{prettyMs(durationMs)}</text>
-          </>
-        )}
-      </box>
+    <box width="100%" paddingX={1} paddingBottom={1}>
       {groupConsecutiveParts(parts).map((group, i) => (
-        <box key={group.key} width="100%" paddingTop={i === 0 ? 0 : 1} paddingLeft={2}>
+        <box key={group.key} width="100%" paddingTop={i === 0 ? 0 : 1} paddingLeft={1}>
           {group.parts.map((part, j) => {
             if (part.type === "reasoning") {
               return (
@@ -216,27 +223,23 @@ export function BotMessage({
             if (isToolPart(part)) {
               const toolName = part.type.slice("tool-".length);
               const editPreviewLines = getEditPreviewLines(part);
+              const status = toolStatus(part, colors);
+              const summary = summarizeToolOutput(part.state, part.output);
 
               return (
                 <box
                   key={part.toolCallId}
-                  border={["left"]}
-                  borderColor={colors.thinkingBorder}
-                  customBorderChars={{
-                    ...EmptyBorder,
-                    vertical: "│",
-                  }}
                   width="100%"
-                  paddingLeft={1}
+                  paddingLeft={0}
+                  paddingTop={j === 0 ? 0 : 1}
                 >
-                  <text attributes={TextAttributes.DIM}>
-                    <em fg={colors.info}>{formatToolName(toolName)}:</em> {formatToolArgs(part)}
-                    {part.state !== "output-available" && part.state !== "output-error" 
-                      ? " …" 
-                      : ""
-                    }
-                    {part.state === "output-error" ? ` ${part.errorText}` : ""}
+                  <text>
+                    <span fg={status.color}>{status.symbol}</span>{" "}
+                    <em>{formatToolName(toolName)}</em>
+                    {formatToolArgs(part) ? `(${formatToolArgs(part)})` : ""}
+                    {part.state !== "output-available" && part.state !== "output-error" ? " …" : ""}
                   </text>
+                  {(summary || part.errorText) && <text attributes={TextAttributes.DIM} fg={part.errorText ? colors.error : undefined}>  └ {part.errorText ?? summary}</text>}
                   {editPreviewLines && (
                     <box paddingTop={1} width="100%">
                       <text attributes={TextAttributes.DIM} fg={colors.info}>
@@ -267,6 +270,7 @@ export function BotMessage({
                     conceal
                     streaming={streaming}
                     width="100%"
+                    internalBlockMode="top-level"
                   />
                 </box>
               );
@@ -278,7 +282,10 @@ export function BotMessage({
       ))}
 
       {((copyText.trim().length > 0) || canRegenerate) && !streaming && (
-        <box paddingLeft={2} paddingTop={1} width="100%" flexDirection="row" gap={2}>
+        <box paddingLeft={1} paddingTop={1} width="100%" flexDirection="row" gap={2}>
+          {durationMs != null && (
+            <text attributes={TextAttributes.DIM}>{prettyMs(durationMs)}</text>
+          )}
           {copyText.trim().length > 0 && (
             <box
               flexDirection="row"

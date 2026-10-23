@@ -13,12 +13,44 @@ datasource db {
 }
 
 model Session {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  cwd       String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  messages  Json     @default("[]")
+  id                  String        @id @default(cuid())
+  userId              String
+  title               String
+  cwd                 String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  messages            Json          @default("[]")
+  nextMessageSequence Int           @default(0)
+  generationLeaseId   String?
+  generationLeaseExpiresAt DateTime?
+  chatMessages        ChatMessage[]
+
   @@index([userId])
+}
+
+model ChatMessage {
+  id               String        @id
+  sessionId        String
+  sequence         Int
+  role             String
+  content          String        @db.Text
+  parts            Json          @default("[]")
+  status           String?
+  model            String?
+  mode             String?
+  metadata         Json?
+  replyToId        String?
+  replacesId       String?
+  supersededAt     DateTime?
+  createdAt        DateTime      @default(now())
+  session          Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  replyTo          ChatMessage?  @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies          ChatMessage[] @relation("MessageReplies")
+  replaces         ChatMessage?  @relation("MessageReplacements", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacements     ChatMessage[] @relation("MessageReplacements")
+
+  @@unique([sessionId, sequence])
+  @@index([sessionId, supersededAt, sequence])
+  @@index([replyToId])
+  @@index([replacesId])
 }

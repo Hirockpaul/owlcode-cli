@@ -29,3 +29,9 @@ export async function authenticateOAuthRequest(request: Request) {
 
   return { userId: auth.userId };
 };
+
+export function authenticateOAuthToken(token: string) {
+  return authenticateOAuthRequest(new Request("https://owlcode.invalid/internal-auth", {
+    headers: { Authorization: `Bearer ${token}` },
+  }));
+}

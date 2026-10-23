@@ -8,6 +8,7 @@ import  type  {Command} from "./types";
 import { performLogin } from "../../lib/oauth";
 import { clearAuth } from "../../lib/auth";
 import { openBillingPortal, openUpgradeCheckout } from "../../lib/upgrade";
+import { getGithubConnectionSummary, openGithubAuthorization } from "../../lib/github-integration";
 
 
 
@@ -17,6 +18,38 @@ export const COMMANDS: Command[] = [
     name: "search",
     description: "Search the public web",
     value: "/search",
+  },
+  {
+    name: "github",
+    description: "Connect GitHub in your browser",
+    value: "/github",
+    action: async (ctx) => {
+      ctx.toast.show({ message: "Opening secure GitHub authorization..." });
+      try {
+        await openGithubAuthorization();
+        ctx.toast.show({ variant: "success", message: "Finish authorization in your browser" });
+      } catch (error) {
+        ctx.toast.show({
+          variant: "error",
+          message: error instanceof Error ? error.message : "Could not start GitHub authorization",
+        });
+      }
+    },
+  },
+  {
+    name: "github-status",
+    description: "Check GitHub connection status",
+    value: "/github-status",
+    action: async (ctx) => {
+      try {
+        ctx.toast.show({ message: await getGithubConnectionSummary() });
+      } catch (error) {
+        ctx.toast.show({
+          variant: "error",
+          message: error instanceof Error ? error.message : "Could not check GitHub connection",
+        });
+      }
+    },
   },
 
   {

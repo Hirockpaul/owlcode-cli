@@ -6,7 +6,7 @@ import { useRef, useState, useCallback, useEffect, type RefObject } from "react"
 import { TextAttributes } from "@opentui/core";
 
 import type { TextareaRenderable, ScrollBoxRenderable } from "@opentui/core";
-import { useKeyboard, useRenderer } from "@opentui/react";
+import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
 import type { KeyBinding } from "@opentui/core";
 import { useNavigate } from "react-router";
 import { StatusBar } from "./status_bar";
@@ -262,6 +262,8 @@ type Props = {
   onSubmit: (text: string) => void;
   disabled?: boolean;
   onLogin?: () => void;
+  session?: boolean;
+  draft?: { text: string; revision: number } | null;
 };
 
 export const TEXTAREA_KEY_BINDINGS: KeyBinding[] = [
@@ -271,7 +273,7 @@ export const TEXTAREA_KEY_BINDINGS: KeyBinding[] = [
   { name: "enter", shift: true, action: "newline" },
 ];
 
-export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
+export function InputBar({ onSubmit, disabled = false, onLogin, session = false, draft }: Props) {
   const { mode, setMode, setModel } = usePromptConfig();
   const textareaRef = useRef<TextareaRenderable>(null);
   const onSubmitRef = useRef<() => void>(() => {});
@@ -284,6 +286,7 @@ export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
   const dialog = useDialog();
   const { colors } = useTheme();
   const { isTopLayer, push, pop, setResponder } = useKeyboardLayer();
+  const { width } = useTerminalDimensions();
 
   const [activeMention, setActiveMention] = useState<MentionMatch | null>(null);
   const [mentionCandidates, setMentionCandidates] = useState<MentionCandidate[]>([]);
@@ -383,6 +386,16 @@ export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
 
     syncMentionMenu(textarea.plainText, textarea.cursorOffset);
   }, [syncMentionMenu]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || !draft) return;
+
+    textarea.setText(draft.text);
+    textarea.cursorOffset = draft.text.length;
+    handleContentChange(draft.text);
+    syncMentionMenu(draft.text, draft.text.length);
+  }, [draft, handleContentChange, syncMentionMenu]);
 
   const handleCommand = useCallback((
     command: Command | undefined
@@ -543,7 +556,7 @@ export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
   });
 
   return (
-    <box width="100%" alignItems="center">
+    <box width="100%" alignItems="center" gap={0}>
       <box
         border={["top", "bottom", "left", "right"]}
         borderColor={mode === Mode.BUILD ? colors.primary : colors.planMode}
@@ -552,11 +565,11 @@ export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
         <box
           position="relative"
           justifyContent="center"
-          paddingX={2}
+          paddingX={1}
           paddingY={0}
           backgroundColor={colors.surface}
           width="100%"
-          gap={1}
+          gap={session ? 0 : 1}
         >
           {showCommandMenu && (
             <box
@@ -594,27 +607,39 @@ export function InputBar({ onSubmit, disabled = false, onLogin }: Props) {
               />
             </box>
           )}
-          <textarea
-            ref={textareaRef}
-            focused={
-              !disabled && 
-              (isTopLayer("base") || isTopLayer("command") || isTopLayer("mention"))
-            }
-            keyBindings={TEXTAREA_KEY_BINDINGS}
-            onContentChange={handleTextareaContentChange}
-            placeholder="› Ask anything..."
-          />
-          <StatusBar />
-          <box flexDirection="row" gap={1}>
-            <text attributes={TextAttributes.DIM}>Enter send</text>
-            <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-            <text attributes={TextAttributes.DIM}>Shift+Enter newline</text>
-            <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-            <text attributes={TextAttributes.DIM}>/ commands</text>
-            <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
-            <text attributes={TextAttributes.DIM}>@ files</text>
+          <box flexDirection="row" width="100%">
+            <text fg={mode === Mode.PLAN ? colors.planMode : colors.primary}>› </text>
+            <textarea
+              ref={textareaRef}
+              flexGrow={1}
+              minHeight={1}
+              maxHeight={6}
+              focused={
+                !disabled &&
+                (isTopLayer("base") || isTopLayer("command") || isTopLayer("mention"))
+              }
+              keyBindings={TEXTAREA_KEY_BINDINGS}
+              onContentChange={handleTextareaContentChange}
+              onCursorChange={handleTextareaCursorChange}
+              placeholder={session ? "Ask OwlCode to change something…" : "Ask anything…"}
+              placeholderColor={colors.dimSeparator}
+              cursorColor={mode === Mode.PLAN ? colors.planMode : colors.primary}
+              cursorStyle={{ style: "line", blinking: true }}
+              backgroundColor={colors.surface}
+              focusedBackgroundColor={colors.surface}
+            />
           </box>
+          {!session && <StatusBar />}
         </box>
+      </box>
+      <box flexDirection="row" gap={1} paddingLeft={1}>
+        <text attributes={TextAttributes.DIM}>Enter send</text>
+        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>
+        <text attributes={TextAttributes.DIM}>Shift+Enter newline</text>
+        {width >= 72 && <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>}
+        {width >= 72 && <text attributes={TextAttributes.DIM}>/ commands</text>}
+        {width >= 88 && <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>·</text>}
+        {width >= 88 && <text attributes={TextAttributes.DIM}>@ files</text>}
       </box>
     </box>
   );

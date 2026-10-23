@@ -17,6 +17,7 @@ import type { Message } from "../hooks/use-chat";
 import { apiClient } from "../lib/api-client";
 import { getErrorMessage } from "../lib/http-errors";
 import { useKeyboardLayer } from "../providers/keyboard-layer";
+import { getSessionActivity } from "../lib/ui-metrics";
 
 type SessionData = InferResponseType<(typeof apiClient.sessions)[":id"]["$get"], 200>;
 type MessagePart = Message["parts"][number];
@@ -91,6 +92,7 @@ function SessionChat({
     initialMessages
   );
   const hasSubmittedInitialPromptRef = useRef(false);
+  const activity = useMemo(() => getSessionActivity(messages), [messages]);
 
   // Stop the pending reply when the user leaves this session.
   useEffect(() => {
@@ -127,6 +129,7 @@ function SessionChat({
       loading={status === "submitted" || status === "streaming"}
       interruptible={status === "submitted" || status === "streaming"}
       followStreaming={status === "streaming"}
+      activity={activity}
     >
       {messages.map((msg, index) => {
         const isLastMessage = index === messages.length - 1;

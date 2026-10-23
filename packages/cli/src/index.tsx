@@ -10,8 +10,11 @@ import { initializeConfig } from "./lib/env";
 import { refreshApiClient } from "./lib/api-client";
 import { updateOwlCode } from "./lib/update";
 import { registerSyntaxHighlighters, verifySyntaxHighlighting } from "./lib/syntax-highlighting";
+import { startMcpTestServer } from "./mcp/test-server";
 
-registerSyntaxHighlighters();
+const isMcpTestServer = process.argv.includes("--mcp-test-server");
+
+if (!isMcpTestServer) registerSyntaxHighlighters();
 
 const router = createMemoryRouter([
   {
@@ -29,7 +32,9 @@ function App() {
   return <RouterProvider router={router} />
 }
 
-if (process.argv.includes("--check-syntax-highlighting")) {
+if (isMcpTestServer) {
+  await startMcpTestServer();
+} else if (process.argv.includes("--check-syntax-highlighting")) {
   try {
     await verifySyntaxHighlighting();
     console.log("Syntax highlighting ready");

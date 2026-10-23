@@ -5,11 +5,13 @@ import { Mode } from "@owlcode/shared";
 import { SUPPORTED_CHAT_MODELS } from "@owlcode/shared";
 import { useDialog } from "../providers/dialog";
 import { AgentsDialogContent, ModelsDialogContent } from "./dialogs";
+import { useTerminalDimensions } from "@opentui/react";
 
 export function StatusBar() {
   const { mode, model, setMode, setModel } = usePromptConfig();
   const { colors } = useTheme();
   const dialog = useDialog();
+  const { width } = useTerminalDimensions();
 
   const openAgents = () => dialog.open({
     title: "Agents",
@@ -33,16 +35,16 @@ export function StatusBar() {
           fg={mode === Mode.PLAN ? colors.planMode : colors.primary}
           onMouseDown={openAgents}
         >
-          {mode === Mode.PLAN ? "Plan" : "Build"}
+          {mode === Mode.PLAN ? "PLAN" : "BUILD"}
         </text>
-        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>›</text>
-        <text selectable={false} attributes={TextAttributes.DIM} onMouseDown={openModels}>
+        {width >= 55 && <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>›</text>}
+        {width >= 55 && <text selectable={false} attributes={TextAttributes.DIM} onMouseDown={openModels}>
           {model}
-        </text>
+        </text>}
       </box>
       <box flexDirection="row" gap={1} onMouseDown={openAgents}>
         <text selectable={false}>Tab</text>
-        <text selectable={false} attributes={TextAttributes.DIM}>· Agents</text>
+        <text selectable={false} attributes={TextAttributes.DIM}>Agents</text>
       </box>
     </box>
   );

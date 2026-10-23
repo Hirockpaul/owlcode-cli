@@ -222,6 +222,24 @@ docker run -e DATABASE_URL=<url> -e CLERK_SECRET_KEY=<key> ... -p 3000:3000 owlc
 - `POLAR_ACCESS_TOKEN`
 - `PORT`
 
+Optional resource-control variables (defaults shown):
+
+- `OWLCODE_MAX_PROMPT_CHARACTERS=50000`
+- `OWLCODE_MAX_REQUEST_BYTES=1048576`
+- `OWLCODE_MAX_TOOL_RESULT_BYTES=1048576`
+- `OWLCODE_MAX_TOOL_CONTEXT_CHARACTERS=64000`
+- `OWLCODE_AUTH_REQUESTS_PER_MINUTE=30`
+- `OWLCODE_IP_REQUESTS_PER_MINUTE=60`
+- `OWLCODE_MAX_GENERATIONS_PER_USER=2`
+- `OWLCODE_MAX_GENERATIONS_PER_SESSION=1`
+- `OWLCODE_GENERATION_TIMEOUT_MS=120000`
+- `OWLCODE_MAX_GENERATED_CHARACTERS=1000000`
+- `OWLCODE_RESERVED_OUTPUT_TOKENS=8192`
+- `OWLCODE_CONTEXT_SAFETY_MARGIN_TOKENS=4096`
+- `OWLCODE_TRUST_PROXY=1` only when requests arrive through a trusted proxy that replaces forwarding headers
+
+Rate and concurrency counters are process-local. The documented single-container deployment is covered; multi-replica deployments must replace the in-memory stores with a shared coordinator before scaling out.
+
 ## Technology Stack
 
 - **Runtime**: Bun
