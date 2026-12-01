@@ -1,6 +1,6 @@
 import type { ModeType } from "@owlcode/shared";
 import { createClientToolRun } from "../../lib/client-tool-bridge";
-import { createTools, getSlashWebTool, isClientTool } from "../../tools";
+import { createTools, getExplicitServerTool, isClientTool } from "../../tools";
 
 export function createToolCoordinator(params: {
   mode: ModeType;
@@ -18,7 +18,7 @@ export function createToolCoordinator(params: {
   return {
     tools,
     clientRun,
-    explicitWebTool: getSlashWebTool(params.currentRequest),
+    explicitWebTool: getExplicitServerTool(params.currentRequest),
     isClientTool: (toolName: string) => isClientTool(toolName, params.mode),
     close: () => clientRun?.close(),
   };

@@ -13,11 +13,50 @@ import { getGithubConnectionSummary, openGithubAuthorization } from "../../lib/g
 
 
 export const COMMANDS: Command[] = [
+  {
+    name: "new",
+    description: "Start a new conversation",
+    value: "/new",
+    action: (ctx) => {
+      ctx.navigate("/");
+    },
+  },
 
   {
     name: "search",
     description: "Search the public web",
     value: "/search",
+  },
+  {
+    name: "agents",
+    description: "Switch agents",
+    value: "/agents",
+    action: (ctx) => {
+      ctx.dialog.open({
+        title: "Select Agent",
+        children: <AgentsDialogContent
+          currentMode={ctx.mode}
+          onSelectMode={ctx.setMode}/>,
+      });
+    },
+  },
+  {
+    name: "models",
+    description: "Select AI model for generation",
+    value: "/models",
+    action: (ctx) => {
+      ctx.dialog.open({
+        title: "Select Model",
+        children: <ModelsDialogContent
+          models={SUPPORTED_CHAT_MODELS.map((model) => model.id)}
+          onSelectModel={ctx.setModel}/>,
+      });
+    },
+  },
+  {
+    name: "email",
+    description: "Manage email with Zoye",
+    value: "/email",
   },
   {
     name: "github",
@@ -52,40 +91,6 @@ export const COMMANDS: Command[] = [
     },
   },
 
-  {
-        name: "new",
-        description: "Start a new conversation",
-        value: "/new",
-        action :(ctx) => {
-            ctx.navigate("/");
-        }
-    },
-  {
-    name: "agents",
-    description: "Switch agents",
-    value: "/agents",
-    action : (ctx) => {
-      ctx.dialog.open({
-        title: "Select Agent",
-        children:<AgentsDialogContent
-         currentMode={ctx.mode}
-          onSelectMode={ctx.setMode}/>,
-      });
-    }
-    },
-  {
-    name: "models",
-    description: "Select AI model for generation",
-    value: "/models",
-        action : (ctx) => {
-      ctx.dialog.open({
-        title: "Select Model",
-        children:<ModelsDialogContent
-         models={SUPPORTED_CHAT_MODELS.map((model) => model.id)}
-          onSelectModel={ctx.setModel}/>,
-      }) 
-    }
-  },
   {
     name: "sessions",
     description: "Browse past sessions",

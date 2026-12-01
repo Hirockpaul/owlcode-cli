@@ -3,6 +3,7 @@ import { getToolContracts, type ModeType } from "@owlcode/shared";
 import { webToolContracts } from "./web";
 import { serializeToolResult } from "../lib/tool-result";
 import { composioGithubToolContracts } from "./composio-github";
+import { createEmailTools, getSlashEmailTool, type EmailToolName } from "../modules/email/tools";
 
 type ExecuteClientTool = (params: {
   toolCallId: string;
@@ -77,7 +78,8 @@ export function createTools(
     });
   }
 
-  return { ...clientTools, ...webTools, ...composioTools };
+  const emailTools = context ? createEmailTools(context.userId) : {};
+  return { ...clientTools, ...webTools, ...composioTools, ...emailTools };
 }
 
 export function isClientTool(toolName: string, mode: ModeType) {
@@ -92,9 +94,14 @@ const slashWebTools = {
 } as const;
 
 export type WebToolName = (typeof slashWebTools)[keyof typeof slashWebTools];
+export type ExplicitServerToolName = WebToolName | EmailToolName;
 
 export function getSlashWebTool(content: string): WebToolName | undefined {
   const match = content.trim().match(/^\/(search|open|read|find)(?:\s+)(\S[\s\S]*)$/i);
   if (!match) return undefined;
   return slashWebTools[match[1]!.toLowerCase() as keyof typeof slashWebTools];
+}
+
+export function getExplicitServerTool(content: string): ExplicitServerToolName | undefined {
+  return getSlashWebTool(content) ?? getSlashEmailTool(content);
 }

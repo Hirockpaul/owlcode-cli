@@ -38,4 +38,10 @@ describe("server route registration", () => {
     const connect = await request("/integrations/github/connect", { method: "POST" });
     expect(connect.status).toBe(401);
   });
+
+  test("mounts Zoye routes behind Clerk authentication and the Resend webhook publicly", async () => {
+    expect((await request("/email/status")).status).toBe(401);
+    expect((await request("/email/drafts")).status).toBe(401);
+    expect((await request("/webhooks/resend", { method: "POST", body: "{}" })).status).toBe(503);
+  });
 });

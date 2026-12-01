@@ -11,6 +11,7 @@ import { refreshApiClient } from "./lib/api-client";
 import { updateOwlCode } from "./lib/update";
 import { registerSyntaxHighlighters, verifySyntaxHighlighting } from "./lib/syntax-highlighting";
 import { startMcpTestServer } from "./mcp/test-server";
+import { runEmailCommand } from "./lib/email-cli";
 
 const isMcpTestServer = process.argv.includes("--mcp-test-server");
 
@@ -41,6 +42,14 @@ if (isMcpTestServer) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Syntax highlighting check failed: ${message}`);
+    process.exit(1);
+  }
+} else if (process.argv[2] === "email") {
+  try {
+    await initializeConfig();
+    await runEmailCommand(process.argv.slice(3));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Email command failed");
     process.exit(1);
   }
 } else if (process.argv[2] === "update") {

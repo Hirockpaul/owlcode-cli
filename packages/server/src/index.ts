@@ -12,10 +12,15 @@ import downloads from "./routes/downloads";
 import integrations from "./routes/integrations";
 import composioOAuth from "./routes/composio-oauth";
 import webhooks from "./routes/webhooks";
+import email from "./modules/email/routes";
+import emailWebhook from "./modules/email/webhook";
+import { validateEmailConfiguration } from "./modules/email/config";
 import { RESOURCE_LIMITS } from "./lib/resource-limits";
 import { createRateLimit, trustedClientIp } from "./middleware/rate-limit";
 
 export const app = new Hono();
+
+validateEmailConfiguration();
 
 app.use("*", bodyLimit({
   maxSize: RESOURCE_LIMITS.maxRequestBytes,
@@ -65,6 +70,7 @@ app.use("/chat/*", requireAuth);
 app.use("/billing/checkout", requireAuth);
 app.use("/billing/portal", requireAuth);
 app.use("/integrations/*", requireAuth);
+app.use("/email/*", requireAuth);
 
 app.use("/sessions/*", createRateLimit({
   limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
@@ -86,13 +92,19 @@ app.use("/integrations/*", createRateLimit({
   limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
   key: (c) => c.get("userId") ?? null,
 }));
+app.use("/email/*", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
 
 const routes = app
   .route("/webhooks", webhooks)
+  .route("/webhooks/resend", emailWebhook)
   .route("/auth", auth)
   .route("/oauth/composio/github", composioOAuth)
   .route("/downloads", downloads)
   .route("/integrations", integrations)
+  .route("/email", email)
   .route("/billing", billing)
   .route("/sessions", sessions)
   .route("/chat", chat);
