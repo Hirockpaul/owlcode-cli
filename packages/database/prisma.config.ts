@@ -3,9 +3,10 @@ import { defineConfig, env } from "prisma/config";
 import dotenv from "dotenv"
 import path from "path";
 
-dotenv.config({
-  path:path.resolve(import.meta.dirname, "../server/.env")
-})
+// Root .env is the source of truth; packages/server/.env is an optional override
+// (dotenv never overwrites variables that are already set).
+dotenv.config({ path: path.resolve(import.meta.dirname, "../../.env") })
+dotenv.config({ path: path.resolve(import.meta.dirname, "../server/.env") })
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {

@@ -11,6 +11,8 @@
     "scripts": {
         "db:generate": "bun --bun run prisma generate",
         "db:push": "bun --bun run prisma db push",
+        "db:migrate": "bun --bun run prisma migrate deploy",
+        "typecheck": "tsc --noEmit",
         "db:test-migration": "bash scripts/test-message-migration.sh"
     },
     "devDependencies": {
