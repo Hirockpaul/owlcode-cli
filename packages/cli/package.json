@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "bun run --watch src/index.tsx",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
     "build": "bun build src/index.tsx --outdir dist --target bun --external '@opentui/core-*'",
     "build:release": "bun build src/index.tsx --compile --no-compile-autoload-dotenv --outfile dist/owlcode"
   },
