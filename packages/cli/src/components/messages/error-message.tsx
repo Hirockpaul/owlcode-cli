@@ -11,10 +11,9 @@ export function ErrorMessage({message, onRetry}: Props ) {
     const { colors } = useTheme();
 
 return (
-    <box width="100%" paddingX={2} paddingBottom={2}>
+    <box width="100%" paddingX={1} paddingBottom={1}>
     <box flexDirection="row" gap={1} paddingBottom={1}>
-      <text attributes={TextAttributes.BOLD} fg={colors.error}>ERROR</text>
-      <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>›</text>
+      <text attributes={TextAttributes.BOLD} fg={colors.error}>● Error</text>
     </box>
     <box
     border={["left"]}

@@ -18,6 +18,7 @@
         "@aws-sdk/client-s3": "^3.917.0",
         "@aws-sdk/s3-request-presigner": "^3.917.0",
         "@clerk/backend": "^3.8.4",
+        "@composio/core": "0.27.0",
         "@hono/zod-validator": "^0.8.0",
         "@owlcode/database": "workspace:*",
         "@owlcode/shared": "workspace:*",
@@ -27,6 +28,7 @@
         "ai": "^6.0.208",
         "dotenv": "^17.4.2",
         "hono": "^4.12.26",
+        "resend": "^6.34.1",
         "zod": "^4.4.3"
     },
     "devDependencies": {

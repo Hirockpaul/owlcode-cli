@@ -8,51 +8,89 @@ import  type  {Command} from "./types";
 import { performLogin } from "../../lib/oauth";
 import { clearAuth } from "../../lib/auth";
 import { openBillingPortal, openUpgradeCheckout } from "../../lib/upgrade";
+import { getGithubConnectionSummary, openGithubAuthorization } from "../../lib/github-integration";
 
 
 
 export const COMMANDS: Command[] = [
+  {
+    name: "new",
+    description: "Start a new conversation",
+    value: "/new",
+    action: (ctx) => {
+      ctx.navigate("/");
+    },
+  },
 
   {
     name: "search",
     description: "Search the public web",
     value: "/search",
   },
-
-  {
-        name: "new",
-        description: "Start a new conversation",
-        value: "/new",
-        action :(ctx) => {
-            ctx.navigate("/");
-        }
-    },
   {
     name: "agents",
     description: "Switch agents",
     value: "/agents",
-    action : (ctx) => {
+    action: (ctx) => {
       ctx.dialog.open({
         title: "Select Agent",
-        children:<AgentsDialogContent
-         currentMode={ctx.mode}
+        children: <AgentsDialogContent
+          currentMode={ctx.mode}
           onSelectMode={ctx.setMode}/>,
       });
-    }
     },
+  },
   {
     name: "models",
     description: "Select AI model for generation",
     value: "/models",
-        action : (ctx) => {
+    action: (ctx) => {
       ctx.dialog.open({
         title: "Select Model",
-        children:<ModelsDialogContent
-         models={SUPPORTED_CHAT_MODELS.map((model) => model.id)}
+        children: <ModelsDialogContent
+          models={SUPPORTED_CHAT_MODELS.map((model) => model.id)}
           onSelectModel={ctx.setModel}/>,
-      }) 
-    }
+      });
+    },
   },
+  {
+    name: "email",
+    description: "Manage email with Zoye",
+    value: "/email",
+  },
+  {
+    name: "github",
+    description: "Connect GitHub in your browser",
+    value: "/github",
+    action: async (ctx) => {
+      ctx.toast.show({ message: "Opening secure GitHub authorization..." });
+      try {
+        await openGithubAuthorization();
+        ctx.toast.show({ variant: "success", message: "Finish authorization in your browser" });
+      } catch (error) {
+        ctx.toast.show({
+          variant: "error",
+          message: error instanceof Error ? error.message : "Could not start GitHub authorization",
+        });
+      }
+    },
+  },
+  {
+    name: "github-status",
+    description: "Check GitHub connection status",
+    value: "/github-status",
+    action: async (ctx) => {
+      try {
+        ctx.toast.show({ message: await getGithubConnectionSummary() });
+      } catch (error) {
+        ctx.toast.show({
+          variant: "error",
+          message: error instanceof Error ? error.message : "Could not check GitHub connection",
+        });
+      }
+    },
+  },
+
   {
     name: "sessions",
     description: "Browse past sessions",

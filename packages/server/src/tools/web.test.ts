@@ -59,6 +59,15 @@ describe("searchWeb", () => {
     expect(result).toEqual({ success: true, results: [] });
   });
 
+  test("bounds search snippets before they enter model context", async () => {
+    const result = await searchWeb({ query: "large", limit: 1 }, undefined, {
+      fetch: async () => jsonResponse({ results: [{ url: "https://example.com", content: "x".repeat(20_000) }] }),
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) throw new Error("Expected search to succeed");
+    expect(result.results[0]?.snippet.length).toBe(4_000);
+  });
+
   test("returns structured provider failures", async () => {
     const result = await searchWeb({ query: "failure", limit: 5 }, undefined, {
       fetch: async () => jsonResponse({}, 500),

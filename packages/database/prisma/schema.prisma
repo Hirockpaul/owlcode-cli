@@ -13,12 +13,136 @@ datasource db {
 }
 
 model Session {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  cwd       String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  messages  Json     @default("[]")
+  id                  String        @id @default(cuid())
+  userId              String
+  title               String
+  cwd                 String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  messages            Json          @default("[]")
+  nextMessageSequence Int           @default(0)
+  generationLeaseId   String?
+  generationLeaseExpiresAt DateTime?
+  chatMessages        ChatMessage[]
+
   @@index([userId])
+}
+
+model ChatMessage {
+  id               String        @id
+  sessionId        String
+  sequence         Int
+  role             String
+  content          String        @db.Text
+  parts            Json          @default("[]")
+  status           String?
+  model            String?
+  mode             String?
+  metadata         Json?
+  replyToId        String?
+  replacesId       String?
+  supersededAt     DateTime?
+  createdAt        DateTime      @default(now())
+  session          Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  replyTo          ChatMessage?  @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies          ChatMessage[] @relation("MessageReplies")
+  replaces         ChatMessage?  @relation("MessageReplacements", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacements     ChatMessage[] @relation("MessageReplacements")
+
+  @@unique([sessionId, sequence])
+  @@index([sessionId, supersededAt, sequence])
+  @@index([replyToId])
+  @@index([replacesId])
+}
+
+model EmailDraft {
+  id             String              @id @default(cuid())
+  userId         String
+  status         String              @default("DRAFT")
+  currentVersion Int                 @default(1)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  versions       EmailDraftVersion[]
+  auditLogs      EmailAuditLog[]
+
+  @@index([userId, status, updatedAt])
+}
+
+model EmailDraftVersion {
+  id         String          @id @default(cuid())
+  draftId    String
+  version    Int
+  to         String[]
+  cc         String[]
+  subject    String
+  bodyText   String          @db.Text
+  bodyHtml   String?         @db.Text
+  replyToMessageId String?
+  createdAt  DateTime        @default(now())
+  draft      EmailDraft      @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  approval   EmailApproval?
+  execution  EmailExecution?
+
+  @@unique([draftId, version])
+  @@index([draftId, createdAt])
+}
+
+model EmailApproval {
+  id         String            @id @default(cuid())
+  versionId  String            @unique
+  userId     String
+  approvedAt DateTime          @default(now())
+  revokedAt  DateTime?
+  version    EmailDraftVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, approvedAt])
+}
+
+model EmailExecution {
+  id                String            @id @default(cuid())
+  versionId         String            @unique
+  userId            String
+  idempotencyKey    String            @unique
+  status            String            @default("SUBMITTING")
+  providerMessageId String?           @unique
+  errorCode         String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  version           EmailDraftVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+}
+
+model EmailMessage {
+  id                String   @id @default(cuid())
+  userId            String
+  providerEmailId   String   @unique
+  providerEventId   String   @unique
+  direction         String   @default("INBOUND")
+  status            String   @default("RECEIVED")
+  sender            String
+  to                String[]
+  cc                String[]
+  subject           String
+  bodyText          String?  @db.Text
+  bodyHtml          String?  @db.Text
+  messageId         String?
+  attachmentMetadata Json?
+  receivedAt        DateTime
+  createdAt         DateTime @default(now())
+
+  @@index([userId, receivedAt])
+}
+
+model EmailAuditLog {
+  id        String      @id @default(cuid())
+  userId    String
+  draftId   String?
+  action    String
+  metadata  Json?
+  createdAt DateTime    @default(now())
+  draft     EmailDraft? @relation(fields: [draftId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([draftId, createdAt])
 }

@@ -11,6 +11,8 @@ export {
 
 export {
   Mode,
+  MAX_PROMPT_CHARACTERS,
+  MAX_SERIALIZED_TOOL_RESULT_BYTES,
   modeSchema,
   toolcallArgsSchema,
   messagePartSchema,

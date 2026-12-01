@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, realpath, stat, writeFile } from "fs/promises
 import { dirname, isAbsolute, join, relative, resolve } from "path";
 import { toolInputSchemas, Mode, type ModeType } from "@owlcode/shared";
 import type { LocalPermissionRequest } from "./local-permissions";
+import { executeMcpTestReadFile, MCP_TEST_TOOL } from "../mcp/test-client";
 
 const MAX_FILE_SIZE = 10_000;
 const MAX_RESULTS = 200;
@@ -69,12 +70,17 @@ export async function executeLocalTool(
   input: unknown,
   mode: ModeType,
   authorize: AuthorizeLocalTool,
+  abortSignal?: AbortSignal,
 ) {
-  if (mode === Mode.PLAN && !["readFile", "listDirectory", "glob", "grep"].includes(toolName)) {
+  if (mode === Mode.PLAN && ![MCP_TEST_TOOL, "readFile", "listDirectory", "glob", "grep"].includes(toolName)) {
     throw new Error(`Tool ${toolName} is not available in PLAN mode`);
   }
 
   switch (toolName) {
+    case MCP_TEST_TOOL: {
+      const parsed = toolInputSchemas.mcp_test__read_file.parse(input);
+      return executeMcpTestReadFile(parsed, abortSignal);
+    }
     case "readFile": {
       const { path } = toolInputSchemas.readFile.parse(input);
       const { resolved } = resolveInsideCwd(path);

@@ -32,30 +32,32 @@ export function UserMessage({message, mode}: Props ) {
     };
 
 return (
-    <box width="100%" paddingX={2} paddingTop={1} paddingBottom={2}>
-     <box flexDirection="row" gap={1} paddingBottom={1}>
-        <text attributes={TextAttributes.BOLD} fg={mode === Mode.PLAN ? colors.planMode : colors.primary}>YOU</text>
-        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>›</text>
-     </box>
-     <box width="100%" paddingLeft={2}>
-        <text>{message}</text>
-     </box>
-     <box paddingLeft={2} paddingTop={1}>
-        <box
-        flexDirection="row"
-        onMouseDown={() => {
-            void handleCopy();
-        }}
-        >
-            <text
+    <box
+      width="100%"
+      marginTop={1}
+      marginBottom={1}
+      border={["top", "bottom", "left", "right"]}
+      borderColor={mode === Mode.PLAN ? colors.planMode : colors.primary}
+      backgroundColor={colors.surface}
+      paddingX={1}
+      flexDirection="row"
+      onMouseDown={() => {
+        void handleCopy();
+      }}
+    >
+      <text attributes={TextAttributes.BOLD} fg={mode === Mode.PLAN ? colors.planMode : colors.primary}>› </text>
+      <text>{message}</text>
+      {copied && (
+        <box flexGrow={1} alignItems="flex-end">
+          <text
             selectable={false}
-            fg={copied ? colors.success : colors.info}
+            fg={colors.success}
             attributes={TextAttributes.DIM}
-            >
-                {copied ? "✓ Copied" : "Copy message"}
-            </text>
+          >
+            ✓ Copied
+          </text>
         </box>
-     </box>
+      )}
     </box>
 )
 

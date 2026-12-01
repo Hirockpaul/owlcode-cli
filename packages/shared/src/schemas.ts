@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const MAX_PROMPT_CHARACTERS = 50_000;
+export const MAX_SERIALIZED_TOOL_RESULT_BYTES = 1_048_576;
+
 export const Mode = {
   BUILD: "BUILD",
   PLAN: "PLAN",
@@ -70,12 +73,25 @@ export const clientToolResultSchema = z.object({
   runId: z.string(),
   toolCallId: z.string(),
   result: z.unknown(),
+}).superRefine((value, context) => {
+  try {
+    const serialized = typeof value.result === "string" ? value.result : JSON.stringify(value.result);
+    if (typeof serialized !== "string") throw new Error("not serializable");
+    if (new TextEncoder().encode(serialized).byteLength > MAX_SERIALIZED_TOOL_RESULT_BYTES) {
+      context.addIssue({ code: "custom", path: ["result"], message: "Tool result exceeds the 1 MiB limit" });
+    }
+  } catch {
+    context.addIssue({ code: "custom", path: ["result"], message: "Tool result must be JSON-serializable" });
+  }
 });
 
 export type ChatStreamEvent = z.infer<typeof chatStreamEventSchema>;
 export type ClientToolResult = z.infer<typeof clientToolResultSchema>;
 
 export const toolInputSchemas = {
+  mcp_test__read_file: z.object({
+    path: z.string().min(1).describe("Relative path inside the isolated MCP test directory"),
+  }).strict(),
   readFile: z.object({
     path: z.string().describe("Relative path to the file to read"),
   }),
@@ -108,6 +124,10 @@ export const toolInputSchemas = {
 } as const;
 
 export const readOnlyToolContracts = {
+  mcp_test__read_file: {
+    description: "Read a file from OwlCode's isolated, read-only MCP test directory.",
+    inputSchema: toolInputSchemas.mcp_test__read_file,
+  },
   readFile: {
     description: "Read a file from the current project directory.",
     inputSchema: toolInputSchemas.readFile,

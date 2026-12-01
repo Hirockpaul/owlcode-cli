@@ -123,8 +123,11 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
         if (!event.runId) throw new Error("Local tool call is missing its run identifier");
         let result: unknown;
         try {
-          result = await executeLocalTool(event.toolName, event.args, mode, (request) =>
-            requestLocalPermission(request, (permissionRequest: LocalPermissionRequest) =>
+          result = await executeLocalTool(
+            event.toolName,
+            event.args,
+            mode,
+            (request) => requestLocalPermission(request, (permissionRequest: LocalPermissionRequest) =>
               new Promise<boolean>((resolve) => {
                 openDialog({
                   title: "Local access required",
@@ -135,6 +138,7 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
                 });
               }),
             ),
+            abortController.signal,
           );
         } catch (error) {
           result = {
@@ -286,6 +290,7 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
               ...(auth ? { Authorization: `Bearer ${auth.token}` } : {}),
             },
             body: JSON.stringify({
+              messageId: userMessage.id,
               content: params.userText,
               mode: params.mode,
               model: params.model,
@@ -376,6 +381,7 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
             ...(auth ? { Authorization: `Bearer ${auth.token}` } : {}),
           },
           body: JSON.stringify({
+            messageId: userMessage.id,
             content: regenerationText,
             mode: regenerationMode,
             model: regenerationModel,

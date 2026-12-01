@@ -6,6 +6,11 @@ import { db } from "@owlcode/database/client";
 
 import type { AuthenticatedEnv } from "../middleware/require-auth";
 import { requireCreditsBalance } from "../middleware/require-credits-balance";
+import {
+  findOwnedSessionWithRecentMessages,
+  getSessionMessagePage,
+  shapeMessagePage,
+} from "../lib/conversation-store";
 
 
 const createSessionSchema = z.object({
@@ -18,6 +23,11 @@ const createSessionValidator = zValidator(
   if (!result.success) {
     return c.json({ error: "Invalid request body" }, 400);
   }
+});
+
+const messagePageSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  before: z.coerce.number().int().positive().optional(),
 });
 
 const app = new Hono<AuthenticatedEnv>()
@@ -36,6 +46,15 @@ const app = new Hono<AuthenticatedEnv>()
 
     return c.json(sessions);
   })
+  .get("/:id/messages", zValidator("query", messagePageSchema), async (c) => {
+    const page = await getSessionMessagePage({
+      sessionId: c.req.param("id"),
+      userId: c.get("userId"),
+      limit: c.req.valid("query").limit,
+      beforeSequence: c.req.valid("query").before,
+    });
+    return page ? c.json(page) : c.json({ error: "Session not found" }, 404);
+  })
   .get("/:id", async (c) => {
     // MOCK: Uncomment to simulate slow session loading
     // await new Promise((r) => setTimeout(r, 5000))
@@ -49,15 +68,27 @@ const app = new Hono<AuthenticatedEnv>()
     const id = c.req.param("id");
     const userId = c.get("userId");
     
-    const session = await db.session.findUnique({
-      where: { id, userId },
+    const session = await findOwnedSessionWithRecentMessages({
+      sessionId: id,
+      userId,
+      limit: 101,
     });
 
     if (!session) {
       return c.json({ error: "Session not found" }, 404);
     }
 
-    return c.json(session);
+    const { chatMessages: _chatMessages, ...sessionData } = session;
+    const page = shapeMessagePage(session.chatMessages, 100);
+    return c.json({
+      ...sessionData,
+      messages: page.messages,
+      messagePage: {
+        limit: 100,
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+      },
+    });
   })
   .delete("/:id", async (c) => {
     const id = c.req.param("id");

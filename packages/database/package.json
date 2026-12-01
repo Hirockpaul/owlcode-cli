@@ -10,7 +10,8 @@
     },
     "scripts": {
         "db:generate": "bun --bun run prisma generate",
-        "db:push": "bun --bun run prisma db push"
+        "db:push": "bun --bun run prisma db push",
+        "db:test-migration": "bash scripts/test-message-migration.sh"
     },
     "devDependencies": {
         "@types/node": "^26.0.0",

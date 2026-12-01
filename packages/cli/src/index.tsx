@@ -10,8 +10,12 @@ import { initializeConfig } from "./lib/env";
 import { refreshApiClient } from "./lib/api-client";
 import { updateOwlCode } from "./lib/update";
 import { registerSyntaxHighlighters, verifySyntaxHighlighting } from "./lib/syntax-highlighting";
+import { startMcpTestServer } from "./mcp/test-server";
+import { runEmailCommand } from "./lib/email-cli";
 
-registerSyntaxHighlighters();
+const isMcpTestServer = process.argv.includes("--mcp-test-server");
+
+if (!isMcpTestServer) registerSyntaxHighlighters();
 
 const router = createMemoryRouter([
   {
@@ -29,13 +33,23 @@ function App() {
   return <RouterProvider router={router} />
 }
 
-if (process.argv.includes("--check-syntax-highlighting")) {
+if (isMcpTestServer) {
+  await startMcpTestServer();
+} else if (process.argv.includes("--check-syntax-highlighting")) {
   try {
     await verifySyntaxHighlighting();
     console.log("Syntax highlighting ready");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Syntax highlighting check failed: ${message}`);
+    process.exit(1);
+  }
+} else if (process.argv[2] === "email") {
+  try {
+    await initializeConfig();
+    await runEmailCommand(process.argv.slice(3));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Email command failed");
     process.exit(1);
   }
 } else if (process.argv[2] === "update") {

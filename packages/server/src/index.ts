@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { bodyLimit } from "hono/body-limit";
+import { getConnInfo } from "hono/bun";
 
 import { requireAuth } from "./middleware/require-auth";
 import sessions from "./routes/sessions";
@@ -7,9 +9,32 @@ import chat from "./routes/chat";
 import auth from "./routes/auth";
 import billing from "./routes/billing";
 import downloads from "./routes/downloads";
+import integrations from "./routes/integrations";
+import composioOAuth from "./routes/composio-oauth";
 import webhooks from "./routes/webhooks";
+import email from "./modules/email/routes";
+import emailWebhook from "./modules/email/webhook";
+import { validateEmailConfiguration } from "./modules/email/config";
+import { RESOURCE_LIMITS } from "./lib/resource-limits";
+import { createRateLimit, trustedClientIp } from "./middleware/rate-limit";
 
-const app = new Hono();
+export const app = new Hono();
+
+validateEmailConfiguration();
+
+app.use("*", bodyLimit({
+  maxSize: RESOURCE_LIMITS.maxRequestBytes,
+  onError: (c) => c.json({ error: `Request body exceeds the ${RESOURCE_LIMITS.maxRequestBytes} byte limit` }, 413),
+}));
+
+app.use("*", createRateLimit({
+  limit: RESOURCE_LIMITS.unauthenticatedRequestsPerMinute,
+  key: (c) => {
+    const forwarded = trustedClientIp(c.req.raw);
+    const direct = getConnInfo(c).remote.address;
+    return forwarded ?? direct ?? null;
+  },
+}));
 
 app.get("/health", (c) =>
   c.json({ status: "ok", service: "owlcode-api" })
@@ -44,11 +69,42 @@ app.use("/sessions/*", requireAuth);
 app.use("/chat/*", requireAuth);
 app.use("/billing/checkout", requireAuth);
 app.use("/billing/portal", requireAuth);
+app.use("/integrations/*", requireAuth);
+app.use("/email/*", requireAuth);
+
+app.use("/sessions/*", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
+app.use("/chat/*", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
+app.use("/billing/checkout", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
+app.use("/billing/portal", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
+app.use("/integrations/*", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
+app.use("/email/*", createRateLimit({
+  limit: RESOURCE_LIMITS.authenticatedRequestsPerMinute,
+  key: (c) => c.get("userId") ?? null,
+}));
 
 const routes = app
   .route("/webhooks", webhooks)
+  .route("/webhooks/resend", emailWebhook)
   .route("/auth", auth)
+  .route("/oauth/composio/github", composioOAuth)
   .route("/downloads", downloads)
+  .route("/integrations", integrations)
+  .route("/email", email)
   .route("/billing", billing)
   .route("/sessions", sessions)
   .route("/chat", chat);
