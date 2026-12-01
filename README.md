@@ -24,6 +24,13 @@ A powerful terminal-based AI coding assistant with support for multiple AI model
   - Command palette
   - Theme customization
 
+- **Web Tools**
+  - `/search`, `/open`, `/read` and `/find` slash commands search the web, open pages, extract content and find text on a page
+
+- **Integrations**
+  - GitHub through Composio (see [docs/composio-github.md](docs/composio-github.md))
+  - Zoye email agent with human-approved drafts and Resend sending; off by default (see [docs/zoye-email.md](docs/zoye-email.md))
+
 - **Developer Tools**
   - File operations (read/write)
   - Directory traversal
@@ -64,8 +71,8 @@ configuration and authentication data.
 
 2. **Initialize the database**
    ```bash
-   bun run --cwd packages/database db:push
    bun run --cwd packages/database db:generate
+   bun run --cwd packages/database db:migrate   # applies the committed migrations
    ```
 
 ## Environment Variables
@@ -74,8 +81,12 @@ Configuration is separated by runtime. Copy the relevant example files for local
 
 ```bash
 cp packages/cli/.env.example packages/cli/.env
-cp packages/server/.env.example packages/server/.env
+cp packages/server/.env.example .env
 ```
+
+`bun run dev:server` and the Prisma scripts read the server settings from the
+repository root `.env`. A `packages/server/.env` file is still read by Prisma as
+an optional override.
 
 The CLI file contains only public client configuration, including
 `OWLCODE_API_URL`. The server file contains database, AI provider, Clerk,
@@ -130,6 +141,17 @@ bun run dev:cli
 bun run dev
 ```
 
+### Run Checks
+
+```bash
+bun run typecheck   # tsc --noEmit in every package
+bun run test        # server and CLI tests
+```
+
+Server tests need no real credentials: `packages/server/test-setup.ts` supplies
+placeholder environment values. The same two commands run in CI
+(`.github/workflows/ci.yml`) on every pull request and push to `main`.
+
 ## Project Structure
 
 ```
@@ -180,9 +202,12 @@ to `https://your-api-domain/webhooks/clerk` and set its signing secret as
 | `bun run dev` | Start CLI with hot-reload |
 | `bun run dev:cli` | Start CLI development server |
 | `bun run dev:server` | Start API server with hot-reload |
+| `bun run typecheck` | Type-check every package |
+| `bun run test` | Run server and CLI tests |
 | `bun run build:cli` | Build the CLI executable |
 | `bun run link:cli` | Build and link CLI executable |
-| `bun run --cwd packages/database db:push` | Sync Prisma schema to the database |
+| `bun run --cwd packages/database db:migrate` | Apply committed Prisma migrations (`migrate deploy`) |
+| `bun run --cwd packages/database db:push` | Sync Prisma schema to the database without migrations (development only) |
 | `bun run --cwd packages/database db:generate` | Generate Prisma client |
 
 ## Building for Production
