@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -9,6 +9,11 @@ import {
   executeMcpTestReadFileInRoot,
   mcpTestServerCommand,
 } from "./test-client";
+
+// Each test spawns the real CLI entrypoint as a child process. Cold start takes
+// about 9s on a slow machine, so give spawns generous limits to avoid flakes.
+setDefaultTimeout(60_000);
+const SPAWN_OPTIONS = { timeoutMs: 45_000 };
 
 let root: string;
 
@@ -35,7 +40,7 @@ describe("trusted MCP stdio test tool", () => {
   });
 
   test("reads inside the isolated directory", async () => {
-    const result = await executeMcpTestReadFileInRoot({ path: "inside.txt" }, root);
+    const result = await executeMcpTestReadFileInRoot({ path: "inside.txt" }, root, SPAWN_OPTIONS);
     expect(JSON.stringify(result)).toContain("inside\\n");
   });
 
@@ -44,9 +49,9 @@ describe("trusted MCP stdio test tool", () => {
     await writeFile(resolve(outside, "secret.txt"), "secret", "utf8");
     await symlink(resolve(outside, "secret.txt"), resolve(root, "link.txt"));
     try {
-      await expect(executeMcpTestReadFileInRoot({ path: "../secret.txt" }, root)).rejects.toThrow("outside");
-      await expect(executeMcpTestReadFileInRoot({ path: resolve(outside, "secret.txt") }, root)).rejects.toThrow("Absolute");
-      await expect(executeMcpTestReadFileInRoot({ path: "link.txt" }, root)).rejects.toThrow("outside");
+      await expect(executeMcpTestReadFileInRoot({ path: "../secret.txt" }, root, SPAWN_OPTIONS)).rejects.toThrow("outside");
+      await expect(executeMcpTestReadFileInRoot({ path: resolve(outside, "secret.txt") }, root, SPAWN_OPTIONS)).rejects.toThrow("Absolute");
+      await expect(executeMcpTestReadFileInRoot({ path: "link.txt" }, root, SPAWN_OPTIONS)).rejects.toThrow("outside");
     } finally {
       await rm(outside, { recursive: true, force: true });
     }
@@ -54,8 +59,8 @@ describe("trusted MCP stdio test tool", () => {
 
   test("rejects invalid arguments and oversized files", async () => {
     await writeFile(resolve(root, "large.txt"), "x".repeat(256 * 1024 + 1), "utf8");
-    await expect(executeMcpTestReadFileInRoot({ path: "large.txt" }, root)).rejects.toThrow("exceeds");
-    await expect(executeMcpTestReadFileInRoot({ path: "" }, root)).rejects.toThrow();
+    await expect(executeMcpTestReadFileInRoot({ path: "large.txt" }, root, SPAWN_OPTIONS)).rejects.toThrow("exceeds");
+    await expect(executeMcpTestReadFileInRoot({ path: "" }, root, SPAWN_OPTIONS)).rejects.toThrow();
   });
 
   test("handles server crash, timeout, and cancellation", async () => {
