@@ -11,63 +11,20 @@ import { requestLocalPermission, type LocalPermissionRequest } from "../lib/loca
 import { PermissionDialogContent } from "../components/dialogs";
 import { useDialog } from "../providers/dialog";
 import { getErrorMessage } from "../lib/http-errors";
+import {
+  applyStreamEvent,
+  parseSseEvents,
+  type ChatMessageMetadata,
+  type Message,
+  type TextPart,
+} from "../lib/chat-stream";
 
-export type ChatMessageMetadata = {
-  mode?: ModeType;
-  model?: SupportedChatModelId | string;
-  durationMs?: number;
-};
-
-type TextPart = {
-  type: "text" | "reasoning";
-  text: string;
-};
-
-type ToolPart = {
-  type: `tool-${string}`;
-  toolCallId: string;
-  input?: unknown;
-  state?: "input-available" | "output-available" | "output-error";
-  output?: unknown;
-  errorText?: string;
-};
-
-export type Message = {
-  id: string;
-  role: "user" | "assistant" | "error";
-  parts: (TextPart | ToolPart)[];
-  metadata?: ChatMessageMetadata;
-};
+export type { ChatMessageMetadata, Message };
 
 type ChatStatus = "ready" | "submitted" | "streaming" | "error";
 
 function createId() {
   return crypto.randomUUID();
-}
-
-function appendTextPart(parts: Message["parts"], type: "text" | "reasoning", text: string) {
-  const last = parts[parts.length - 1];
-
-  if (last?.type === type && "text" in last) {
-    return [...parts.slice(0, -1), { ...last, text: last.text + text }];
-  }
-
-  return [...parts, { type, text }];
-}
-
-function parseSseEvents(chunk: string) {
-  return chunk
-    .split("\n\n")
-    .map((eventBlock) => {
-      const data = eventBlock
-        .split("\n")
-        .filter((line) => line.startsWith("data:"))
-        .map((line) => line.slice("data:".length).trimStart())
-        .join("\n");
-
-      return data ? (JSON.parse(data) as ChatStreamEvent) : null;
-    })
-    .filter((event): event is ChatStreamEvent => event != null);
 }
 
 export function useChat(sessionId: string, initialMessages: Message[]) {
@@ -172,33 +129,17 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
         buffer = buffer.slice(eventEnd + 2);
 
         for (const event of parseSseEvents(eventText)) {
-          if (event.type === "reasoning-data") {
-            updateAssistantMessage(assistantId, (message) => ({
-              ...message,
-              parts: appendTextPart(message.parts, "reasoning", event.text),
-            }));
-          }
-
-          if (event.type === "text-delta") {
-            updateAssistantMessage(assistantId, (message) => ({
-              ...message,
-              parts: appendTextPart(message.parts, "text", event.text),
-            }));
+          if (
+            event.type === "reasoning-data" ||
+            event.type === "text-delta" ||
+            event.type === "tool-result" ||
+            event.type === "done"
+          ) {
+            updateAssistantMessage(assistantId, (message) => applyStreamEvent(message, event));
           }
 
           if (event.type === "tool-call") {
-            updateAssistantMessage(assistantId, (message) => ({
-              ...message,
-              parts: [
-                ...message.parts,
-                {
-                  type: `tool-${event.toolName}`,
-                  toolCallId: event.toolCallId,
-                  input: event.args,
-                  state: "input-available",
-                },
-              ],
-            }));
+            updateAssistantMessage(assistantId, (message) => applyStreamEvent(message, event));
 
             const task = executeToolCall(event).catch(async (executionError) => {
               toolExecutionError = executionError instanceof Error
@@ -207,30 +148,6 @@ export function useChat(sessionId: string, initialMessages: Message[]) {
               await reader.cancel();
             });
             toolTasks.push(task);
-          }
-
-          if (event.type === "tool-result") {
-            updateAssistantMessage(assistantId, (message) => ({
-              ...message,
-              parts: message.parts.map((part) =>
-                part.type.startsWith("tool-") &&
-                "toolCallId" in part &&
-                part.toolCallId === event.toolCallId
-                  ? { ...part, state: "output-available", output: event.result }
-                  : part,
-              ),
-            }));
-          }
-
-          if (event.type === "done") {
-            updateAssistantMessage(assistantId, (message) => ({
-              ...message,
-              id: event.messageId,
-              metadata: {
-                ...message.metadata,
-                durationMs: event.durationMs,
-              },
-            }));
           }
 
           if (event.type === "error") {
