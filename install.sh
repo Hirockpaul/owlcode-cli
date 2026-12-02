@@ -9,9 +9,10 @@ need curl
 need gpg
 need python3
 
-# Environment overrides are available for release testing, but public S3 is the
-# normal distribution endpoint.
-DOWNLOAD_BASE="${DOWNLOAD_BASE:-${OWLCODE_RELEASE_BASE_URL:-https://owlcode-cli-releases-441870953577-ap-south-1-an.s3.ap-south-1.amazonaws.com}}"
+# Environment overrides are available for release testing, but GitHub Releases
+# is the normal distribution endpoint. The base must follow its layout:
+#   <base>/latest/download/<file>   and   <base>/download/v<version>/<file>
+DOWNLOAD_BASE="${DOWNLOAD_BASE:-${OWLCODE_RELEASE_BASE_URL:-https://github.com/Hirockpaul/owlcode-cli/releases}}"
 DOWNLOAD_BASE="${DOWNLOAD_BASE%/}"
 
 key_fingerprint="${OWLCODE_GPG_KEY_FINGERPRINT:-1833A297413FE85ED9962B5BCF5D81AA2CF696BB}"
@@ -20,7 +21,7 @@ key_fingerprint="${key_fingerprint^^}"
 
 version="${1:-${OWLCODE_VERSION:-}}"
 if [[ -z "$version" ]]; then
-  version="$(curl --fail --silent --show-error --location "$DOWNLOAD_BASE/version.txt")"
+  version="$(curl --fail --silent --show-error --location "$DOWNLOAD_BASE/latest/download/version.txt")"
 fi
 version="${version#v}"
 [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+)(\.[0-9A-Za-z-]+)*)?$ ]] || die "invalid release version: $version"
@@ -44,12 +45,12 @@ trap 'rm -rf -- "$tmp_dir"' EXIT
 mkdir -m 700 "$gnupg_home"
 export GNUPGHOME="$gnupg_home"
 
-curl --fail --silent --show-error --location --output "$tmp_dir/owlcode-signing-key.asc" "$DOWNLOAD_BASE/owlcode-signing-key.asc"
+release_url="$DOWNLOAD_BASE/download/v${version}"
+curl --fail --silent --show-error --location --output "$tmp_dir/owlcode-signing-key.asc" "$release_url/owlcode-signing-key.asc"
 gpg --batch --import "$tmp_dir/owlcode-signing-key.asc" >/dev/null 2>&1
 imported_fingerprint="$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
 [[ "$imported_fingerprint" == "$key_fingerprint" ]] || die "downloaded signing key fingerprint does not match OWLCODE_GPG_KEY_FINGERPRINT"
 
-release_url="$DOWNLOAD_BASE/releases/v${version}"
 curl --fail --silent --show-error --location --output "$tmp_dir/release-manifest.json" "$release_url/release-manifest.json"
 curl --fail --silent --show-error --location --output "$tmp_dir/release-manifest.json.asc" "$release_url/release-manifest.json.asc"
 valid_fingerprint="$(gpg --batch --status-fd 1 --verify "$tmp_dir/release-manifest.json.asc" "$tmp_dir/release-manifest.json" 2>/dev/null | awk '$2 == "VALIDSIG" { print toupper($3); exit }')"

@@ -2,14 +2,15 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const DEFAULT_RELEASE_BASE_URL =
-  "https://owlcode-cli-releases-441870953577-ap-south-1-an.s3.ap-south-1.amazonaws.com";
+// Releases are published as GitHub Release assets. `latest/download/<file>`
+// always redirects to the newest non-prerelease release.
+const DEFAULT_RELEASE_BASE_URL = "https://github.com/Hirockpaul/owlcode-cli/releases";
 
 export async function updateOwlCode(): Promise<number> {
   const releaseBaseUrl = (
     process.env.OWLCODE_RELEASE_BASE_URL ?? DEFAULT_RELEASE_BASE_URL
   ).replace(/\/$/, "");
-  const installerUrl = `${releaseBaseUrl}/install.sh`;
+  const installerUrl = `${releaseBaseUrl}/latest/download/install.sh`;
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "owlcode-update-"));
   const installerPath = join(temporaryDirectory, "install.sh");
 

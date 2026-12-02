@@ -1,4 +1,4 @@
-name: Release CLI to S3
+name: Release CLI to GitHub Releases
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       force:
-        description: Delete and replace the exact existing release prefix
+        description: Delete and replace the exact existing GitHub release
         required: true
         default: false
         type: boolean
@@ -21,7 +21,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -31,8 +31,7 @@ jobs:
       group: release-${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
       cancel-in-progress: false
     env:
-      AWS_REGION: ap-south-1
-      S3_BUCKET: owlcode-cli-releases-441870953577-ap-south-1-an
+      GH_TOKEN: ${{ github.token }}
       GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
       OWLCODE_PUBLIC_API_URL: ${{ vars.OWLCODE_PUBLIC_API_URL }}
       CLERK_FRONTEND_API: ${{ vars.CLERK_FRONTEND_API }}
@@ -53,13 +52,11 @@ jobs:
 
       - name: Validate release configuration
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
-          for name in AWS_REGION S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY GPG_KEY_ID GPG_PRIVATE_KEY GPG_PASSPHRASE OWLCODE_PUBLIC_API_URL CLERK_FRONTEND_API CLERK_OAUTH_CLIENT_ID; do
+          for name in GPG_KEY_ID GPG_PRIVATE_KEY GPG_PASSPHRASE OWLCODE_PUBLIC_API_URL CLERK_FRONTEND_API CLERK_OAUTH_CLIENT_ID; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Required GitHub secret or variable is not configured: ${name}"
               exit 1
@@ -190,17 +187,9 @@ jobs:
           test -s dist/owlcode-signing-key.asc
           printf '%s\n' "${RELEASE_TAG#v}" > dist/version.txt
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ap-south-1
-
-      - name: Upload immutable release
+      - name: Publish GitHub release
         run: |
           set -euo pipefail
-          prefix="releases/${RELEASE_TAG}/"
           version="${RELEASE_TAG#v}"
           files=(
             "dist/owlcode_${version}_linux_x64.tar.gz"
@@ -210,43 +199,45 @@ jobs:
             "dist/owlcode_${version}_macos_arm64.tar.gz"
             dist/release-manifest.json
             dist/release-manifest.json.asc
+            dist/owlcode-signing-key.asc
+            dist/version.txt
+            dist/owlcode-config.json
+            install.sh
           )
           for file in "${files[@]}"; do
             if [ ! -s "$file" ]; then
-              echo "::error::Expected release artifact is missing or empty: ${file}"
+              echo "::error::Expected release file is missing or empty: ${file}"
               exit 1
             fi
           done
 
-          mapfile -t existing_keys < <(
-            aws s3api list-objects-v2 \
-              --bucket "$S3_BUCKET" \
-              --prefix "$prefix" \
-              --query 'Contents[].Key' \
-              --output text | tr '\t' '\n' | sed '/^None$/d; /^$/d'
-          )
-          if [ "${#existing_keys[@]}" -ne 0 ]; then
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if [ "$FORCE_RELEASE" != "true" ]; then
-              echo "::error::Refusing to overwrite existing release s3://${S3_BUCKET}/${prefix}. Re-run this workflow manually with force=true and confirm_release_tag=${RELEASE_TAG}."
+              echo "::error::Refusing to overwrite existing release ${RELEASE_TAG}. Re-run this workflow manually with force=true and confirm_release_tag=${RELEASE_TAG}."
               exit 1
             fi
-
-            echo "Force release explicitly confirmed; replacing s3://${S3_BUCKET}/${prefix}"
-            for key in "${existing_keys[@]}"; do
-              aws s3api delete-object --bucket "$S3_BUCKET" --key "$key"
-            done
+            echo "Force release explicitly confirmed; replacing release ${RELEASE_TAG}"
+            gh release delete "$RELEASE_TAG" --yes
           fi
 
-          for file in "${files[@]}"; do
-            aws s3 cp "$file" "s3://${S3_BUCKET}/${prefix}$(basename "$file")" --only-show-errors
-          done
+          # Prereleases (for example v1.0.0-rc.1) are never marked as latest, so
+          # `releases/latest/download/...` keeps pointing at the newest stable release.
+          if [[ "$version" == *-* ]]; then
+            channel_flag="--prerelease"
+          else
+            channel_flag="--latest"
+          fi
+          gh release create "$RELEASE_TAG" "${files[@]}" \
+            --verify-tag \
+            --title "OwlCode ${RELEASE_TAG}" \
+            --generate-notes \
+            "$channel_flag"
 
-      - name: Verify immutable release upload
+      - name: Verify published release assets
         run: |
           set -euo pipefail
-          prefix="releases/${RELEASE_TAG}/"
           version="${RELEASE_TAG#v}"
-          files=(
+          expected=(
             "owlcode_${version}_linux_x64.tar.gz"
             "owlcode_${version}_linux_arm64.tar.gz"
             "owlcode_${version}_windows_x64.zip"
@@ -254,35 +245,15 @@ jobs:
             "owlcode_${version}_macos_arm64.tar.gz"
             release-manifest.json
             release-manifest.json.asc
-          )
-          for file in "${files[@]}"; do
-            aws s3api head-object --bucket "$S3_BUCKET" --key "${prefix}${file}" >/dev/null
-          done
-
-      - name: Upload current distribution files
-        run: |
-          set -euo pipefail
-          files=(
+            owlcode-signing-key.asc
+            version.txt
+            owlcode-config.json
             install.sh
-            dist/owlcode-signing-key.asc
-            dist/version.txt
-            dist/owlcode-config.json
           )
-          for file in "${files[@]}"; do
-            if [ ! -s "$file" ]; then
-              echo "::error::Expected distribution file is missing or empty: ${file}"
+          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          for file in "${expected[@]}"; do
+            if ! grep -Fxq "$file" <<<"$assets"; then
+              echo "::error::Published release is missing asset: ${file}"
               exit 1
             fi
           done
-
-          # These current distribution objects are intentionally outside the
-          # immutable version prefix. The installer accesses release content
-          # directly from this public S3 bucket.
-          aws s3 cp install.sh "s3://${S3_BUCKET}/install.sh" \
-            --content-type text/plain --only-show-errors
-          aws s3 cp dist/owlcode-signing-key.asc "s3://${S3_BUCKET}/owlcode-signing-key.asc" \
-            --content-type application/pgp-keys --only-show-errors
-          aws s3 cp dist/version.txt "s3://${S3_BUCKET}/version.txt" \
-            --content-type text/plain --only-show-errors
-          aws s3 cp dist/owlcode-config.json "s3://${S3_BUCKET}/owlcode-config.json" \
-            --content-type application/json --cache-control 'public, max-age=300' --only-show-errors
