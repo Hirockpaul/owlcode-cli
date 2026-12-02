@@ -27,6 +27,9 @@ A powerful terminal-based AI coding assistant with support for multiple AI model
 - **Web Tools**
   - `/search`, `/open`, `/read` and `/find` slash commands search the web, open pages, extract content and find text on a page
 
+- **Public previews**
+  - Publish a page the agent builds at your own domain through a vorp tunnel that starts and stops with OwlCode (see [docs/preview.md](docs/preview.md))
+
 - **Integrations**
   - GitHub through Composio (see [docs/composio-github.md](docs/composio-github.md))
   - Zoye email agent with human-approved drafts and Resend sending; off by default (see [docs/zoye-email.md](docs/zoye-email.md))
