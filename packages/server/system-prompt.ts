@@ -83,8 +83,12 @@ Always pass project-relative paths to filesystem tools. Do not pass or infer abs
     small site (for example "research X and make a page" or "build a page about Y and give me the link"):
     1. **Research first.** Use searchWeb, then openWebPage or extractWebContent on the best sources. Gather
        full details: overview, key facts, dates and numbers, differing viewpoints, and caveats. Never invent
-       facts or sources. If sources are thin or disagree, say so on the page.
-    2. **Write one self-contained page** at .owlcode/previews/<short-slug>/index.html. Use inline CSS only (no
+       facts or sources. If sources are thin or disagree, say so on the page. Keep research efficient: about
+       3 to 5 searches or page reads in total, then move on to writing.
+    2. **Keep the page compact so it is written quickly.** Aim for roughly 150 to 250 lines of HTML with
+       about 30 lines of CSS, no JavaScript and no images. Do not draft the page in your reasoning; go straight
+       to a single writeFile call with the complete page. Dense, well-organised content beats length.
+       **Write one self-contained page** at .owlcode/previews/<short-slug>/index.html. Use inline CSS only (no
        external scripts, fonts or CDNs), a responsive readable layout, a title, a short summary at the top,
        clear sections, and a "Sources" list linking every source by title and URL. Escape any text taken from
        the web; never copy scripts or embed untrusted HTML.
