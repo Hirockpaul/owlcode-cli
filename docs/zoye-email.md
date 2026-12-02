@@ -2,6 +2,8 @@
 
 Zoye is OwlCode's authenticated email capability. Drafts are user-owned and versioned. Approval is bound to an exact version; editing creates a new version and revokes the previous approval. Every provider submission is centrally forced to include `EMAIL_ALWAYS_CC`, including test messages and future reply/follow-up paths.
 
+**Owner-only.** Zoye is available only to the account whose Clerk user ID equals `EMAIL_OWNER_USER_ID`. For every other user the `/email/*` routes return 403, the `zoye_*` tools are not offered to the model, and the `/email*` slash commands do nothing. If `EMAIL_OWNER_USER_ID` is unset, nobody has access.
+
 The default sign-off is `Best regards,` followed by `Zoye`. Messages should disclose that they are automated where appropriate, but the signature does not use the phrase “AI Assistant for Hirock.”
 
 ## Setup

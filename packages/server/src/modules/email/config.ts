@@ -48,6 +48,14 @@ export function getEmailConfig() {
   return { enabled, sendingEnabled, from, alwaysCc, apiKey, webhookSecret, ownerUserId, testRecipient };
 }
 
+/**
+ * Zoye is owner-only: access requires EMAIL_OWNER_USER_ID to be configured and to
+ * match the authenticated user. Fails closed when the variable is unset.
+ */
+export function isEmailOwner(userId: string | undefined, ownerUserId = process.env.EMAIL_OWNER_USER_ID?.trim()) {
+  return Boolean(userId && ownerUserId && userId === ownerUserId);
+}
+
 export function validateEmailConfiguration() {
   getEmailConfig();
 }
