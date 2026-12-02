@@ -168,7 +168,7 @@ BEGIN
        OR actual.model IS DISTINCT FROM expected.model
        OR actual.mode IS DISTINCT FROM expected.mode
        OR actual.metadata IS DISTINCT FROM expected.metadata
-       OR actual."createdAt" IS DISTINCT FROM expected.created_at
+       OR actual."createdAt" IS DISTINCT FROM expected.created_at::TIMESTAMP(3)
        OR actual."sessionId" IS DISTINCT FROM expected.session_id
     ORDER BY expected.session_id NULLS LAST, expected.sequence NULLS LAST
     LIMIT 1;

@@ -20,11 +20,13 @@ docker run --rm -d --name "$container" \
   -e POSTGRES_PASSWORD="$password" \
   -p 127.0.0.1::5432 postgres:16-alpine >/dev/null
 
+# The image starts a temporary init server (unix socket only) and then restarts.
+# pg_isready can pass during init, so wait until the final server answers over TCP.
 for _ in $(seq 1 60); do
-  if docker exec "$container" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+  if docker exec "$container" psql -X -h 127.0.0.1 -U postgres -d postgres -c 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep 1
 done
-docker exec "$container" pg_isready -U postgres >/dev/null
+docker exec "$container" psql -X -h 127.0.0.1 -U postgres -d postgres -c 'SELECT 1' >/dev/null
 port="$(docker port "$container" 5432/tcp | sed 's/.*://')"
 
 psql_db() {
