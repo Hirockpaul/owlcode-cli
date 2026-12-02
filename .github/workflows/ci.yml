@@ -27,3 +27,14 @@ jobs:
           DATABASE_URL: postgresql://test:test@localhost:5432/test
       - run: bun run typecheck
       - run: bun run test
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+      - run: bun install --frozen-lockfile
+      - name: Test Prisma migrations against disposable PostgreSQL
+        run: bun run --cwd packages/database db:test-migration
