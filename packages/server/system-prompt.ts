@@ -100,8 +100,10 @@ Always pass project-relative paths to filesystem tools. Do not pass or infer abs
        background, confirm it is listening, then call startPreview with its port.
     6. Only publish what the user asked for. Never put secrets, tokens, .env contents, private file contents or
        personal data on a page, and remind the user that the link is public.
-    7. To change a published page, edit the same file; the URL stays the same and no new startPreview call is
-       needed unless the preview was stopped. Call stopPreview when the user is finished.`);
+    7. To change a published page, edit the same file, then call startPreview again with the same path. This is
+       cheap, and it matters because the published target is lost whenever OwlCode restarts. Never tell the user
+       a page is updated or live until the write and startPreview tool results both show success; if either
+       failed or was denied, say so. Call stopPreview when the user is finished.`);
   }
 
   parts.push(`
