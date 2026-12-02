@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import type { AuthenticatedEnv } from "../../middleware/require-auth";
-import { getEmailConfig } from "./config";
+import { getEmailConfig, isEmailOwner } from "./config";
 import { draftInputSchema, draftPatchSchema } from "./schemas";
 import { DEFAULT_CHAT_MODEL_ID } from "@owlcode/shared";
 import { isSupportedChatModel } from "../../lib/model";
@@ -29,6 +29,10 @@ function handleError(error: unknown, c: any) {
 }
 
 const app = new Hono<AuthenticatedEnv>()
+  .use("*", async (c, next) => {
+    if (!isEmailOwner(c.get("userId"))) return c.json({ error: "Zoye email is not available for this account" }, 403);
+    await next();
+  })
   .get("/status", (c) => {
     const config = getEmailConfig();
     return c.json({

@@ -4,6 +4,7 @@ import { webToolContracts } from "./web";
 import { serializeToolResult } from "../lib/tool-result";
 import { composioGithubToolContracts } from "./composio-github";
 import { createEmailTools, getSlashEmailTool, type EmailToolName } from "../modules/email/tools";
+import { isEmailOwner } from "../modules/email/config";
 
 type ExecuteClientTool = (params: {
   toolCallId: string;
@@ -78,7 +79,7 @@ export function createTools(
     });
   }
 
-  const emailTools = context ? createEmailTools(context.userId) : {};
+  const emailTools = context && isEmailOwner(context.userId) ? createEmailTools(context.userId) : {};
   return { ...clientTools, ...webTools, ...composioTools, ...emailTools };
 }
 
@@ -102,6 +103,6 @@ export function getSlashWebTool(content: string): WebToolName | undefined {
   return slashWebTools[match[1]!.toLowerCase() as keyof typeof slashWebTools];
 }
 
-export function getExplicitServerTool(content: string): ExplicitServerToolName | undefined {
-  return getSlashWebTool(content) ?? getSlashEmailTool(content);
+export function getExplicitServerTool(content: string, userId?: string): ExplicitServerToolName | undefined {
+  return getSlashWebTool(content) ?? (isEmailOwner(userId) ? getSlashEmailTool(content) : undefined);
 }

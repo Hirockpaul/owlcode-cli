@@ -18,7 +18,7 @@ export function createToolCoordinator(params: {
   return {
     tools,
     clientRun,
-    explicitWebTool: getExplicitServerTool(params.currentRequest),
+    explicitWebTool: getExplicitServerTool(params.currentRequest, params.userId),
     isClientTool: (toolName: string) => isClientTool(toolName, params.mode),
     close: () => clientRun?.close(),
   };
