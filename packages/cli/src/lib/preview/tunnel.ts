@@ -37,8 +37,7 @@ export async function startTunnel(options: {
     output = (output + chunk).slice(-4_000);
     onOutput();
   };
-  void pump(proc.stdout, append);
-  void pump(proc.stderr, append);
+  const pumps = Promise.all([pump(proc.stdout, append), pump(proc.stderr, append)]);
 
   const readyPattern = new RegExp(`https://${options.subdomain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.`, "i");
 
@@ -57,6 +56,9 @@ export async function startTunnel(options: {
   });
 
   if (typeof outcome === "object") {
+    // The process can exit before its last output has been read; drain it first
+    // so the error message carries vorp's own explanation.
+    await Promise.race([pumps, new Promise((resolveDrain) => setTimeout(resolveDrain, 1_000))]);
     const detail = output.trim().split("\n").slice(-3).join(" | ") || "no output";
     throw new Error(`vorp exited with code ${outcome.exited}: ${detail}`);
   }
