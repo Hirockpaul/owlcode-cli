@@ -17,7 +17,7 @@ export const RESOURCE_LIMITS = {
   unauthenticatedRequestsPerMinute: positiveInteger("OWLCODE_IP_REQUESTS_PER_MINUTE", 60),
   maxConcurrentGenerationsPerUser: positiveInteger("OWLCODE_MAX_GENERATIONS_PER_USER", 2),
   maxConcurrentGenerationsPerSession: positiveInteger("OWLCODE_MAX_GENERATIONS_PER_SESSION", 1),
-  generationTimeoutMs: positiveInteger("OWLCODE_GENERATION_TIMEOUT_MS", 120_000),
+  generationTimeoutMs: positiveInteger("OWLCODE_GENERATION_TIMEOUT_MS", 300_000),
   maxGeneratedCharacters: positiveInteger("OWLCODE_MAX_GENERATED_CHARACTERS", 1_000_000),
   maxAgentSteps: 50,
   reservedOutputTokens: positiveInteger("OWLCODE_RESERVED_OUTPUT_TOKENS", 8_192),
