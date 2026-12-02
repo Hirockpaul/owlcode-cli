@@ -116,6 +116,11 @@ export const toolInputSchemas = {
     oldString: z.string().describe("Exact text to replace; must be unique"),
     newString: z.string().describe("Replacement text"),
   }),
+  startPreview: z.object({
+    path: z.string().optional().describe("Project-relative folder of static files (with index.html) to publish"),
+    port: z.number().int().min(1024).max(65535).optional().describe("Local port of a dev server that is already running"),
+  }),
+  stopPreview: z.object({}),
   bash: z.object({
     command: z.string().describe("Shell command to run"),
     description: z.string().optional().describe("Short description of the command"),
@@ -160,6 +165,15 @@ export const buildToolContracts = {
   bash: {
     description: "Run a shell command in the current project directory.",
     inputSchema: toolInputSchemas.bash,
+  },
+  startPreview: {
+    description:
+      "Publish a folder of static files (path) or an already-running local dev server (port) at the user's public preview URL and return that URL. Provide exactly one of path or port. The user is asked for permission first.",
+    inputSchema: toolInputSchemas.startPreview,
+  },
+  stopPreview: {
+    description: "Stop publishing the current preview.",
+    inputSchema: toolInputSchemas.stopPreview,
   },
 } as const;
 

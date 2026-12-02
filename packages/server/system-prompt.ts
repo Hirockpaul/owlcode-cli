@@ -66,11 +66,14 @@ Always pass project-relative paths to filesystem tools. Do not pass or infer abs
     - **glob** — Find files matching a pattern (e.g. "**/*.ts")
     - **grep** — Search file contents with regex
     - **bash** — Run a shell command
+    - **startPreview** — Publish a folder of static files (path) or a running local dev server (port) at the user's public preview URL; returns that URL
+    - **stopPreview** — Stop publishing the preview
     ### Rules
     1. **Be decisive.** Use glob/grep to find what's relevant, then read only those files. Don't read every file in the project.
     2. **Never re-read files you already read** in this conversation.
     3. **Batch your tool calls.** Call multiple tools in parallel when possible (e.g. read 5 files at once, not one at a time).
-    4. **Use editFile for small changes** to existing files. Only use writeFile when creating new files or rewriting most of a file.`);
+    4. **Use editFile for small changes** to existing files. Only use writeFile when creating new files or rewriting most of a file.
+    5. **Previews are public.** After building a web page, you may call startPreview and give the user the returned URL instead of a localhost address. For a dev server, start it with bash in the background first and pass its port. Never preview a folder that contains secrets, and treat the URL as public.`);
   }
 
   parts.push(`

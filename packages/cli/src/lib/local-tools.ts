@@ -2,7 +2,9 @@ import { mkdir, readFile, readdir, realpath, stat, writeFile } from "fs/promises
 import { dirname, isAbsolute, join, relative, resolve } from "path";
 import { toolInputSchemas, Mode, type ModeType } from "@owlcode/shared";
 import type { LocalPermissionRequest } from "./local-permissions";
+import { createConnection } from "node:net";
 import { executeMcpTestReadFile, MCP_TEST_TOOL } from "../mcp/test-client";
+import { previewManager } from "./preview/manager";
 
 const MAX_FILE_SIZE = 10_000;
 const MAX_RESULTS = 200;
@@ -57,6 +59,16 @@ function truncate(value: string, limit: number) {
 }
 
 type AuthorizeLocalTool = (request: LocalPermissionRequest) => Promise<boolean>;
+
+function isPortOpen(port: number) {
+  return new Promise<boolean>((resolvePort) => {
+    const socket = createConnection({ host: "127.0.0.1", port });
+    const finish = (open: boolean) => { socket.destroy(); resolvePort(open); };
+    socket.setTimeout(1_000, () => finish(false));
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+  });
+}
 
 async function requirePermission(
   authorize: AuthorizeLocalTool,
@@ -203,6 +215,30 @@ export async function executeLocalTool(
 
       await writeFile(resolved, content.replace(oldString, newString), "utf-8");
       return { success: true as const, path: relative(cwd, resolved) };
+    }
+    case "startPreview": {
+      const { path, port } = toolInputSchemas.startPreview.parse(input);
+      if ((path === undefined) === (port === undefined)) {
+        throw new Error("Provide exactly one of path (a folder of static files) or port (a running dev server)");
+      }
+      if (path !== undefined) {
+        const { resolved } = resolveInsideCwd(path);
+        await assertNoSymlinkEscape(resolved);
+        if (!(await stat(resolved)).isDirectory()) throw new Error("path must be a folder");
+        await requirePermission(authorize, { access: "publish", path: resolved });
+        const { url, confirmed } = await previewManager.setTarget({ kind: "static", directory: resolved });
+        return { url, confirmed, shared: relative(getLocalProjectDirectory(), resolved) || "." };
+      }
+      if (!(await isPortOpen(port!))) {
+        throw new Error(`Nothing is listening on localhost:${port}. Start the dev server first, then call startPreview again.`);
+      }
+      await requirePermission(authorize, { access: "publish", path: `localhost:${port}` });
+      const { url, confirmed } = await previewManager.setTarget({ kind: "port", port: port! });
+      return { url, confirmed, shared: `localhost:${port}` };
+    }
+    case "stopPreview": {
+      previewManager.clearTarget();
+      return { stopped: true as const };
     }
     case "bash": {
       const { command, timeout = DEFAULT_TIMEOUT } = toolInputSchemas.bash.parse(input);

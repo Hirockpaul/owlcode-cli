@@ -1,6 +1,6 @@
 import { relative, isAbsolute } from "node:path";
 
-export type LocalPermissionAccess = "read" | "write" | "execute";
+export type LocalPermissionAccess = "read" | "write" | "execute" | "publish";
 
 export type LocalPermissionRequest = {
   access: LocalPermissionAccess;
@@ -13,6 +13,7 @@ const approvedScopes: Record<LocalPermissionAccess, Set<string>> = {
   read: new Set(),
   write: new Set(),
   execute: new Set(),
+  publish: new Set(),
 };
 
 let permissionQueue = Promise.resolve();

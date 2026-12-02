@@ -12,6 +12,7 @@ import { updateOwlCode } from "./lib/update";
 import { registerSyntaxHighlighters, verifySyntaxHighlighting } from "./lib/syntax-highlighting";
 import { startMcpTestServer } from "./mcp/test-server";
 import { runEmailCommand } from "./lib/email-cli";
+import { previewManager } from "./lib/preview/manager";
 
 const isMcpTestServer = process.argv.includes("--mcp-test-server");
 
@@ -66,6 +67,8 @@ if (isMcpTestServer) {
 } else {
   await initializeConfig();
   refreshApiClient();
+  // Starts the public preview tunnel when it is configured. Never blocks or throws.
+  void previewManager.init();
   const renderer = await createCliRenderer({
     targetFps: 60,
     exitOnCtrlC: false,

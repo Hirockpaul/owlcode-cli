@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
+import { parsePreviewConfig } from "./preview/config";
 const CONFIG_FILE = join(homedir(), ".owlcode", "config.json");
 const CONFIG_DIR = join(homedir(), ".owlcode");
 
@@ -17,6 +18,7 @@ const DEFAULT_CLERK_OAUTH_CLIENT_ID = "dhGWw7f58C4yNecE";
 
 type OwlCodeConfig = {
   apiUrl?: unknown;
+  preview?: unknown;
   clerk?: {
     frontendApi?: unknown;
     oauthClientId?: unknown;
@@ -107,4 +109,8 @@ export async function initializeConfig() {
   } catch {
     // Network and filesystem errors must not prevent the CLI from starting.
   }
+}
+
+export function getPreviewConfig() {
+  return parsePreviewConfig(getUserConfig().preview);
 }
