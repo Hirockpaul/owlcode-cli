@@ -20,7 +20,7 @@ export const RESOURCE_LIMITS = {
   generationTimeoutMs: positiveInteger("OWLCODE_GENERATION_TIMEOUT_MS", 300_000),
   maxGeneratedCharacters: positiveInteger("OWLCODE_MAX_GENERATED_CHARACTERS", 1_000_000),
   maxAgentSteps: 50,
-  reservedOutputTokens: positiveInteger("OWLCODE_RESERVED_OUTPUT_TOKENS", 8_192),
+  reservedOutputTokens: positiveInteger("OWLCODE_RESERVED_OUTPUT_TOKENS", 24_576),
   contextSafetyMarginTokens: positiveInteger("OWLCODE_CONTEXT_SAFETY_MARGIN_TOKENS", 4_096),
 } as const;
 
