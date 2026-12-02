@@ -89,20 +89,27 @@ function resolveGroqModel(modelId: GroqModelId): ResolvedModel {
     };
 }
 
+/**
+ * NVIDIA now returns Nemotron's reasoning in a separate `reasoning_content` field
+ * (mapped to reasoning parts by the provider) and the answer in `content`, with no
+ * `</think>` tag. Do not assume `content` starts inside a thinking block, or the
+ * whole answer is shown as reasoning. Inline <think>...</think> blocks are still
+ * split out if a response contains them.
+ */
+export const nvidiaReasoningMiddleware = extractReasoningMiddleware({
+    tagName: "think",
+    startWithReasoning: false,
+});
+
 function resolveNvidiaModel(modelId: NvidiaModelId): ResolvedModel {
     if (!process.env.NVIDIA_API_KEY) {
         throw new Error("NVIDIA_API_KEY is required to use NVIDIA models");
     }
 
     return {
-        // Nemotron streams its reasoning in `content` and starts the response
-        // inside the thinking block, so only the closing </think> tag is sent.
         model: wrapLanguageModel({
             model: nvidia(modelId),
-            middleware: extractReasoningMiddleware({
-                tagName: "think",
-                startWithReasoning: true,
-            }),
+            middleware: nvidiaReasoningMiddleware,
         }),
         provider: "nvidia",
         modelId,
