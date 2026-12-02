@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 const CONFIG_FILE = join(homedir(), ".owlcode", "config.json");
 const CONFIG_DIR = join(homedir(), ".owlcode");
 
-// The installer and release artifacts live in this public bucket. This is only
-// a bootstrap location: its JSON document contains public client settings.
+// The installer and release artifacts are GitHub Release assets. This is only a
+// bootstrap location: its JSON document contains public client settings.
 const DEFAULT_CONFIG_URL =
-  "https://owlcode-cli-releases-441870953577-ap-south-1-an.s3.ap-south-1.amazonaws.com/owlcode-config.json";
+  "https://github.com/Hirockpaul/owlcode-cli/releases/latest/download/owlcode-config.json";
 
 // These are public OAuth client settings for the OwlCode Clerk application.
 // They intentionally do not include a Clerk secret key.
