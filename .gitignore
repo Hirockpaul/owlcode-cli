@@ -40,3 +40,6 @@ node_modules
 .env
 
 generated/prisma
+
+# Generated preview pages
+.owlcode/

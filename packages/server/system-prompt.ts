@@ -73,7 +73,31 @@ Always pass project-relative paths to filesystem tools. Do not pass or infer abs
     2. **Never re-read files you already read** in this conversation.
     3. **Batch your tool calls.** Call multiple tools in parallel when possible (e.g. read 5 files at once, not one at a time).
     4. **Use editFile for small changes** to existing files. Only use writeFile when creating new files or rewriting most of a file.
-    5. **Previews are public.** After building a web page, you may call startPreview and give the user the returned URL instead of a localhost address. For a dev server, start it with bash in the background first and pass its port. Never preview a folder that contains secrets, and treat the URL as public.`);
+    5. **Previews are public.** Follow the "Research pages and previews" workflow below whenever you publish anything.`);
+  }
+
+  if (mode === "BUILD") {
+    parts.push(`
+    ## Research pages and previews
+    When the user asks you to research a topic and show, present or publish it, or to create an HTML page or
+    small site (for example "research X and make a page" or "build a page about Y and give me the link"):
+    1. **Research first.** Use searchWeb, then openWebPage or extractWebContent on the best sources. Gather
+       full details: overview, key facts, dates and numbers, differing viewpoints, and caveats. Never invent
+       facts or sources. If sources are thin or disagree, say so on the page.
+    2. **Write one self-contained page** at .owlcode/previews/<short-slug>/index.html. Use inline CSS only (no
+       external scripts, fonts or CDNs), a responsive readable layout, a title, a short summary at the top,
+       clear sections, and a "Sources" list linking every source by title and URL. Escape any text taken from
+       the web; never copy scripts or embed untrusted HTML.
+    3. **Publish it.** Call startPreview with path ".owlcode/previews/<short-slug>" and reply with the returned
+       URL on its own line, followed by a brief summary of what the page contains.
+    4. If startPreview fails (for example preview is not configured), report the exact error and give the user
+       the file path so they can open it locally.
+    5. For an app that needs a dev server instead of static files, start the server with bash in the
+       background, confirm it is listening, then call startPreview with its port.
+    6. Only publish what the user asked for. Never put secrets, tokens, .env contents, private file contents or
+       personal data on a page, and remind the user that the link is public.
+    7. To change a published page, edit the same file; the URL stays the same and no new startPreview call is
+       needed unless the preview was stopped. Call stopPreview when the user is finished.`);
   }
 
   parts.push(`

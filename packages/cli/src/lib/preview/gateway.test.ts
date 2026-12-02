@@ -43,6 +43,15 @@ describe("preview gateway (static)", () => {
     expect(css.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  test("serves a folder whose own path contains a dot directory (.owlcode/previews/x)", async () => {
+    const hidden = join(root, ".owlcode", "previews", "topic");
+    await mkdir(hidden, { recursive: true });
+    await writeFile(join(hidden, "index.html"), "<h1>generated</h1>");
+    gateway.setTarget({ kind: "static", directory: hidden });
+    expect(await (await get("/")).text()).toBe("<h1>generated</h1>");
+    gateway.setTarget({ kind: "static", directory: join(root, "site") });
+  });
+
   test("never serves dotfiles", async () => {
     expect((await get("/.env")).status).toBe(404);
     expect((await get("/%2eenv")).status).toBe(404);
